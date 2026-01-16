@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {SERVICE_NAME}-ns
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {SERVICE_NAME}
+  namespace: {SERVICE_NAME}-ns
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: {SERVICE_NAME}
+  template:
+    metadata:
+      labels:
+        app: {SERVICE_NAME}
+    spec:
+      containers:
+      - name: {SERVICE_NAME}
+        image: {ECR_URI}:latest
+        ports:
+        - containerPort: 8000
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {SERVICE_NAME}
+  namespace: {SERVICE_NAME}-ns
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8000
+  selector:
+    app: {SERVICE_NAME}

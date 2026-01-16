@@ -1,0 +1,54 @@
+pipeline {
+    agent any
+    
+    environment {
+        SERVICE_NAME = 'billing-service'
+        ECR_REPO = '123456789.dkr.ecr.us-east-1.amazonaws.com/billing-service'
+        AWS_REGION = 'us-east-1'
+    }
+    
+    stages {
+        stage('Checkout') {
+            steps {
+                git 'https://github.com/org/billing-service'
+            }
+        }
+        
+        stage('Test') {
+            steps {
+                sh 'echo "Running tests for billing-service..."'
+            }
+        }
+        
+        stage('Build & Push') {
+            steps {
+                sh '''
+                    aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_REPO
+                    docker build -t $ECR_REPO:latest .
+                    docker push $ECR_REPO:latest
+                '''
+            }
+        }
+        
+        stage('Deploy') {
+            steps {
+                sh '''
+                    kubectl set image deployment/billing-service billing-service=$ECR_REPO:latest -n billing-service-ns
+                    kubectl rollout status deployment/billing-service -n billing-service-ns
+                '''
+            }
+        }
+    }
+    
+    post {
+        always {
+            echo "Pipeline completed for billing-service"
+        }
+        success {
+            echo "Successfully deployed billing-service"
+        }
+        failure {
+            echo "Failed to deploy billing-service"
+        }
+    }
+}

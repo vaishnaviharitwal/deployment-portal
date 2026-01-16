@@ -1,0 +1,4 @@
+service_name = "payment-service"
+team_name    = "payments"
+aws_region   = "us-east-1"
+environment  = "production"

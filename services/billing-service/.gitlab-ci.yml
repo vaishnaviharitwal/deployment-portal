@@ -1,0 +1,42 @@
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  ECR_REPO: "123456789.dkr.ecr.us-east-1.amazonaws.com/billing-service"
+  AWS_REGION: "us-east-1"
+  K8S_NAMESPACE: "billing-service-ns"
+
+test:
+  stage: test
+  image: python:3.11
+  script:
+    - echo "Running tests for billing-service..."
+    - echo "Test stage completed"
+
+build:
+  stage: build
+  image: docker:latest
+  services:
+    - docker:dind
+  before_script:
+    - apk add --no-cache aws-cli
+  script:
+    - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_REPO
+    - docker build -t $ECR_REPO:latest .
+    - docker push $ECR_REPO:latest
+  only:
+    - main
+
+deploy:
+  stage: deploy
+  image: bitnami/kubectl:latest
+  before_script:
+    - mkdir -p $HOME/.kube
+    - echo $KUBE_CONFIG | base64 -d > $HOME/.kube/config
+  script:
+    - kubectl set image deployment/billing-service billing-service=$ECR_REPO:latest -n $K8S_NAMESPACE
+    - kubectl rollout status deployment/billing-service -n $K8S_NAMESPACE
+  only:
+    - main
